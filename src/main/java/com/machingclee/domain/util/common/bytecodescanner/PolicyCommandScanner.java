@@ -15,7 +15,7 @@ import java.util.*;
 
 /**
  * Uses ASM bytecode scanning to automatically detect which Command types
- * a Policy's @EventListener method dispatches via commandInvoker.invoke(new
+ * a Policy's @EventListener method dispatches via commandBus.send(new
  * XxxCommand()).
  * <p>
  * This removes the need to manually annotate with @NextCommand.
@@ -27,7 +27,7 @@ public class PolicyCommandScanner {
     /**
      * Scans all @EventListener methods in the given policy and returns a map of
      * method name -> list of command classes that are instantiated and passed to
-     * invoke().
+     * send().
      */
     public static Map<String, List<Class<?>>> scanNextCommands(Object policy) {
         Class<?> targetClass = AopUtils.getTargetClass(policy);
@@ -91,14 +91,14 @@ public class PolicyCommandScanner {
     }
 
     /**
-     * Collects command types passed to invoke().
+     * Collects command types passed to CommandBus.send().
      * Handles both direct instantiation (new XxxCommand()) and
      * builder pattern (XxxCommand.builder().build()).
      * <p>
      * Tracks the "most recently produced type" on the conceptual stack:
      * - NEW opcode sets the pending type
      * - Method calls with a non-void return type update the pending type
-     * - When invoke() is called, the pending type is captured as the command
+     * - When CommandBus.send() is called, the pending type is captured as the command
      */
     private static class InvokeCommandCollectingMethodVisitor extends MethodVisitor {
 
@@ -120,7 +120,7 @@ public class PolicyCommandScanner {
         @Override
         public void visitMethodInsn(int opcode, String owner, String name,
                                     String descriptor, boolean isInterface) {
-            if ("invoke".equals(name)) {
+            if ("send".equals(name) && owner.contains("CommandBus")) {
                 if (pendingType != null) {
                     collectedTypes.add(pendingType);
                     pendingType = null;

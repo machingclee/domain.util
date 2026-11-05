@@ -1,6 +1,6 @@
 package com.machingclee.domain.util.common;
 
-import com.machingclee.domain.util.common.command.AbstractCommandInvoker;
+import com.machingclee.domain.util.common.command.AbstractCommandBus;
 
 /**
  * Standard MDC (Mapped Diagnostic Context) keys used across the
@@ -29,7 +29,7 @@ public final class MdcContextKeys {
     /**
      * MDC key for the unique request identifier.
      * <p>
-     * Set by {@link AbstractCommandInvoker} at the start of every
+     * Set by {@link AbstractCommandBus} at the start of every
      * top-level command invocation. Used to correlate command records,
      * domain-event records, and log lines belonging to the same request.
      */

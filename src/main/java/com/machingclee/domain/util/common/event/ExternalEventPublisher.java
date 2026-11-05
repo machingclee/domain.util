@@ -34,7 +34,7 @@ import java.util.UUID;
  * publish with no request open — the usual case for a queue poller or webhook
  * that <em>starts</em> a chain — opens a new request id. That id stays in MDC
  * for the synchronous listeners, so a policy's follow-on
- * {@code commandInvoker.invoke} joins the same request instead of starting
+ * {@code commandBus.send} joins the same request instead of starting
  * another one. The key is removed again once the publish returns, unless this
  * call found it already set.
  * <p>

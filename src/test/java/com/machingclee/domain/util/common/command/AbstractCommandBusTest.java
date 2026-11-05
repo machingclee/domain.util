@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 
-class AbstractCommandInvokerTest {
+class AbstractCommandBusTest {
 
     @AfterEach
     void clearMdc() {
@@ -46,7 +46,7 @@ class AbstractCommandInvokerTest {
 
         CustomCommandAuditor<SampleEvent> auditor = new CustomCommandAuditor<>(
                 repo.proxy(), SampleEvent::new, audit, null);
-        CustomCommandInvoker invoker = new CustomCommandInvoker(
+        CustomCommandBus invoker = new CustomCommandBus(
                 mock(ApplicationContext.class),
                 dispatcherThatSavesEvent(audit, new IllegalStateException("boom")),
                 new TrackingTransactionManager(),
@@ -60,7 +60,7 @@ class AbstractCommandInvokerTest {
         };
 
         IllegalStateException thrown = assertThrows(IllegalStateException.class,
-                () -> invoker.invoke(handler, new FailingCommand()));
+                () -> invoker.send(handler, new FailingCommand()));
         assertEquals("boom", thrown.getMessage());
 
         AfterTransactionRecord record = seen.get();
@@ -92,7 +92,7 @@ class AbstractCommandInvokerTest {
 
         CustomCommandAuditor<SampleEvent> auditor = new CustomCommandAuditor<>(
                 repo.proxy(), SampleEvent::new, audit, null);
-        CustomCommandInvoker invoker = new CustomCommandInvoker(
+        CustomCommandBus invoker = new CustomCommandBus(
                 mock(ApplicationContext.class),
                 dispatcherThatSavesEvent(audit, failure),
                 new TrackingTransactionManager(),
@@ -105,7 +105,7 @@ class AbstractCommandInvokerTest {
             return null;
         };
 
-        assertThrows(RuntimeException.class, () -> invoker.invoke(handler, new FailingCommand()));
+        assertThrows(RuntimeException.class, () -> invoker.send(handler, new FailingCommand()));
 
         String reason = seen.get().getEvents().get(0).getFailureReason();
         assertTrue(reason.contains("No multiple selections are allowed"));
@@ -124,7 +124,7 @@ class AbstractCommandInvokerTest {
 
         CustomCommandAuditor<SampleEvent> auditor = new CustomCommandAuditor<>(
                 repo.proxy(), SampleEvent::new, audit, null);
-        CustomCommandInvoker invoker = new CustomCommandInvoker(
+        CustomCommandBus invoker = new CustomCommandBus(
                 mock(ApplicationContext.class),
                 dispatcherThatSavesEvent(audit),
                 new TrackingTransactionManager(),
@@ -137,7 +137,7 @@ class AbstractCommandInvokerTest {
             return "ok";
         };
 
-        assertEquals("ok", invoker.invoke(handler, new OkCommand()));
+        assertEquals("ok", invoker.send(handler, new OkCommand()));
 
         AfterTransactionRecord record = seen.get();
         assertTrue(record.isCommitted());
@@ -154,7 +154,7 @@ class AbstractCommandInvokerTest {
 
         CustomCommandAuditor<SampleEvent> auditor = new CustomCommandAuditor<>(
                 repo.proxy(), SampleEvent::new, audit, null);
-        CustomCommandInvoker invoker = new CustomCommandInvoker(
+        CustomCommandBus invoker = new CustomCommandBus(
                 mock(ApplicationContext.class),
                 dispatcherThatSavesEvent(audit),
                 new TrackingTransactionManager(),
@@ -165,13 +165,13 @@ class AbstractCommandInvokerTest {
         CommandHandler<OkCommand, String> nested = (queue, command) -> "nested";
         CommandHandler<OkCommand, String> top = (queue, command) -> {
             try {
-                return invoker.invoke(nested, new OkCommand());
+                return invoker.send(nested, new OkCommand());
             } catch (Exception e) {
                 throw new RuntimeException(e);
             }
         };
 
-        invoker.invoke(top, new OkCommand());
+        invoker.send(top, new OkCommand());
 
         assertEquals(1, afterTx.get());
     }

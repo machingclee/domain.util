@@ -1,13 +1,13 @@
 package com.machingclee.domain.util.autoconfigure;
 
 import com.machingclee.domain.util.common.audit.AuditConfiguration;
-import com.machingclee.domain.util.common.command.AbstractCommandInvoker;
-import com.machingclee.domain.util.common.command.CustomCommandInvoker;
+import com.machingclee.domain.util.common.command.AbstractCommandBus;
+import com.machingclee.domain.util.common.command.CustomCommandBus;
 import com.machingclee.domain.util.common.event.DomainEventLogger;
 import com.machingclee.domain.util.common.interfaces.AuditEvent;
 import com.machingclee.domain.util.common.interfaces.AuditEventRepository;
 import com.machingclee.domain.util.common.interfaces.CommandAuditorPort;
-import com.machingclee.domain.util.common.interfaces.CommandInvoker;
+import com.machingclee.domain.util.common.interfaces.CommandBus;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
@@ -35,7 +35,7 @@ class DomainUtilAuditAutoConfigurationTest {
         runner.withUserConfiguration(TransactionManagerConfig.class)
                 .run(context -> {
                     assertThat(context).doesNotHaveBean(CommandAuditorPort.class);
-                    assertThat(context).doesNotHaveBean(CommandInvoker.class);
+                    assertThat(context).doesNotHaveBean(CommandBus.class);
                     assertThat(context).doesNotHaveBean(DomainEventLogger.class);
                 });
     }
@@ -45,7 +45,7 @@ class DomainUtilAuditAutoConfigurationTest {
         runner.withUserConfiguration(SingleRepoConfig.class)
                 .run(context -> {
                     assertThat(context).doesNotHaveBean(CommandAuditorPort.class);
-                    assertThat(context).doesNotHaveBean(CommandInvoker.class);
+                    assertThat(context).doesNotHaveBean(CommandBus.class);
                     assertThat(context).doesNotHaveBean(DomainEventLogger.class);
                 });
     }
@@ -55,9 +55,9 @@ class DomainUtilAuditAutoConfigurationTest {
         runner.withUserConfiguration(TransactionManagerConfig.class, SingleRepoConfig.class)
                 .run(context -> {
                     assertThat(context).hasSingleBean(CommandAuditorPort.class);
-                    assertThat(context).hasSingleBean(CustomCommandInvoker.class);
-                    assertThat(context).hasSingleBean(CommandInvoker.class);
-                    assertThat(context).hasSingleBean(AbstractCommandInvoker.class);
+                    assertThat(context).hasSingleBean(CustomCommandBus.class);
+                    assertThat(context).hasSingleBean(CommandBus.class);
+                    assertThat(context).hasSingleBean(AbstractCommandBus.class);
                     assertThat(context).hasSingleBean(DomainEventLogger.class);
                     assertThat(context).hasSingleBean(AuditConfiguration.class);
                 });
@@ -81,7 +81,7 @@ class DomainUtilAuditAutoConfigurationTest {
         runner.withUserConfiguration(TransactionManagerConfig.class, TwoRepoConfig.class)
                 .run(context -> {
                     assertThat(context).doesNotHaveBean(CommandAuditorPort.class);
-                    assertThat(context).doesNotHaveBean(CommandInvoker.class);
+                    assertThat(context).doesNotHaveBean(CommandBus.class);
                     assertThat(context).doesNotHaveBean(DomainEventLogger.class);
                 });
     }
@@ -93,9 +93,9 @@ class DomainUtilAuditAutoConfigurationTest {
                         SingleRepoConfig.class,
                         ExistingInvokerConfig.class)
                 .run(context -> {
-                    assertThat(context).hasSingleBean(CommandInvoker.class);
-                    assertThat(context).doesNotHaveBean(CustomCommandInvoker.class);
-                    assertThat(context.getBean(CommandInvoker.class))
+                    assertThat(context).hasSingleBean(CommandBus.class);
+                    assertThat(context).doesNotHaveBean(CustomCommandBus.class);
+                    assertThat(context.getBean(CommandBus.class))
                             .isSameAs(ExistingInvokerConfig.MARKER);
                     assertThat(context).hasSingleBean(CommandAuditorPort.class);
                     assertThat(context).hasSingleBean(DomainEventLogger.class);
@@ -161,20 +161,20 @@ class DomainUtilAuditAutoConfigurationTest {
 
     @Configuration(proxyBeanMethods = false)
     static class ExistingInvokerConfig {
-        static final CommandInvoker MARKER = new CommandInvoker() {
+        static final CommandBus MARKER = new CommandBus() {
             @Override
-            public <T extends com.machingclee.domain.util.common.interfaces.Command<R>, R> R invoke(
+            public <T extends com.machingclee.domain.util.common.interfaces.Command<R>, R> R send(
                     com.machingclee.domain.util.common.interfaces.CommandHandler<T, R> handler, T command) {
                 return null;
             }
 
             @Override
-            public <R> R invoke(com.machingclee.domain.util.common.interfaces.Command<R> command) {
+            public <R> R send(com.machingclee.domain.util.common.interfaces.Command<R> command) {
                 return null;
             }
 
             @Override
-            public <R> R invoke(com.machingclee.domain.util.common.interfaces.Command<R> command, String requestId) {
+            public <R> R send(com.machingclee.domain.util.common.interfaces.Command<R> command, String requestId) {
                 return null;
             }
 
@@ -185,7 +185,7 @@ class DomainUtilAuditAutoConfigurationTest {
         };
 
         @Bean
-        CommandInvoker commandInvoker() {
+        CommandBus commandBus() {
             return MARKER;
         }
     }

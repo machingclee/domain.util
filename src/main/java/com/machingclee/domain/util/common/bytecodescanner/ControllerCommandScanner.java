@@ -28,7 +28,7 @@ import java.util.*;
  * {@code auth-annotation} disables role scanning.
  * <p>
  * <b>ASM bytecode scanning</b> traces the method body to find
- * {@code commandInvoker.invoke(new XxxCommand())} calls, using the same
+ * {@code commandBus.send(new XxxCommand())} calls, using the same
  * technique as {@link EventTypeScanner} and {@link PolicyCommandScanner}.
  * <p>
  * Results are returned as a map of command simple name → endpoint metadata,
@@ -114,7 +114,7 @@ public final class ControllerCommandScanner {
             return;
         }
 
-        // 3. ASM bytecode scan for invoke() calls in the mapped methods
+        // 3. ASM bytecode scan for send() calls in the mapped methods
         Map<String, Set<String>> methodCommands = scanInvokeCalls(
                 targetClass, methodMappings.keySet());
 
@@ -236,7 +236,7 @@ public final class ControllerCommandScanner {
     /**
      * Scans the bytecode of the given class for methods whose names appear in
      * {@code targetMethodNames}, tracking which Command types are passed to
-     * {@code CommandInvoker.invoke()}.
+     * {@code CommandBus.send()}.
      *
      * @return map of method name → set of Command internal class names
      */
@@ -272,7 +272,7 @@ public final class ControllerCommandScanner {
                 }
             }, ClassReader.SKIP_FRAMES);
         } catch (Exception e) {
-            logger.warn("Failed to scan invoke calls in {}: {}",
+            logger.warn("Failed to scan send calls in {}: {}",
                     targetClass.getSimpleName(), e.getMessage());
             return Map.of();
         }
@@ -282,7 +282,7 @@ public final class ControllerCommandScanner {
 
     /**
      * ASM MethodVisitor that tracks the most-recently-instantiated type and
-     * captures it when {@code CommandInvoker.invoke()} is called.
+     * captures it when {@code CommandBus.send()} is called.
      * <p>
      * Handles both direct instantiation ({@code new XxxCommand()}) and
      * builder/factory chains ({@code XxxCommand.builder()...build()}).
@@ -311,8 +311,8 @@ public final class ControllerCommandScanner {
         public void visitMethodInsn(int opcode, String owner, String name,
                                     String descriptor, boolean isInterface) {
 
-            // Detect CommandInvoker.invoke() — capture the pending command type
-            if ("invoke".equals(name) && owner.contains("CommandInvoker")) {
+            // Detect CommandBus.send() — capture the pending command type
+            if ("send".equals(name) && owner.contains("CommandBus")) {
                 if (pendingType != null) {
                     collectedTypes.add(pendingType);
                     pendingType = null;

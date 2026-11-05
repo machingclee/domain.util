@@ -9,7 +9,7 @@ import com.machingclee.domain.util.common.dto.QueryFlowDTO;
 import com.machingclee.domain.util.common.dto.QueryPayloadDTO;
 import com.machingclee.domain.util.common.query.interfaces.Query;
 import com.machingclee.domain.util.common.query.interfaces.QueryHandler;
-import com.machingclee.domain.util.common.query.interfaces.QueryInvoker;
+import com.machingclee.domain.util.common.query.interfaces.QueryBus;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -21,9 +21,9 @@ import java.lang.reflect.Type;
 import java.util.*;
 import java.util.stream.Collectors;
 
-public class DefaultQueryInvoker implements QueryInvoker {
+public class DefaultQueryBus implements QueryBus {
 
-    private static final Logger logger = LoggerFactory.getLogger(DefaultQueryInvoker.class);
+    private static final Logger logger = LoggerFactory.getLogger(DefaultQueryBus.class);
 
     private final Map<Class<?>, QueryHandler<?, ?>> handlerMap;
     private final ApplicationContext context;
@@ -31,7 +31,7 @@ public class DefaultQueryInvoker implements QueryInvoker {
     /** Nested DTO field schemas for query side. */
     private final Map<String, Map<String, Object>> queryDtoRegistry = new LinkedHashMap<>();
 
-    public DefaultQueryInvoker(List<QueryHandler<?, ?>> queryHandlers,
+    public DefaultQueryBus(List<QueryHandler<?, ?>> queryHandlers,
                                ApplicationContext context) {
         this.context = context;
         this.handlerMap = buildHandlerMap(queryHandlers);
@@ -222,11 +222,11 @@ public class DefaultQueryInvoker implements QueryInvoker {
         return name;
     }
 
-    // ── invoke ──
+    // ── send ──
 
     @Override
     @SuppressWarnings("unchecked")
-    public <R> R invoke(Query<R> query) throws Exception {
+    public <R> R send(Query<R> query) throws Exception {
         String existingRequestId = MDC.get(MdcContextKeys.REQUEST_ID);
         String requestId = existingRequestId != null ? existingRequestId : UUID.randomUUID().toString();
 

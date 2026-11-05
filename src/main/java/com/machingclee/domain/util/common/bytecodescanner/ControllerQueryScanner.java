@@ -16,7 +16,7 @@ import java.util.*;
 
 /**
  * Uses reflection + ASM bytecode scanning to detect which HTTP endpoints
- * invoke which Queries via {@code queryInvoker.invoke(new XxxQuery())}.
+ * send which Queries via {@code queryBus.send(new XxxQuery())}.
  * <p>
  * Mirrors {@link ControllerCommandScanner}, adapted for the Query side.
  */
@@ -76,7 +76,7 @@ public final class ControllerQueryScanner {
 
         if (methodMappings.isEmpty()) return;
 
-        // ASM scan for queryInvoker.invoke(new XxxQuery()) calls
+        // ASM scan for queryBus.send(new XxxQuery()) calls
         Map<String, Set<String>> methodQueries = scanQueryInvokeCalls(
                 targetClass, methodMappings.keySet());
 
@@ -160,7 +160,7 @@ public final class ControllerQueryScanner {
         return "";
     }
 
-    // ── ASM scanning (QueryInvoker variant) ──
+    // ── ASM scanning (QueryBus variant) ──
 
     static Map<String, Set<String>> scanQueryInvokeCalls(
             Class<?> targetClass, Set<String> targetMethodNames) {
@@ -188,7 +188,7 @@ public final class ControllerQueryScanner {
                 }
             }, ClassReader.SKIP_FRAMES);
         } catch (Exception e) {
-            logger.warn("Failed to scan query invoke calls in {}: {}",
+            logger.warn("Failed to scan query send calls in {}: {}",
                     targetClass.getSimpleName(), e.getMessage());
             return Map.of();
         }
@@ -196,7 +196,7 @@ public final class ControllerQueryScanner {
     }
 
     /** Same as {@code ControllerCommandScanner.InvokeCollectingMethodVisitor},
-     *  but matches {@code QueryInvoker.invoke()}. */
+     *  but matches {@code QueryBus.send()}. */
     private static class QueryInvokeCollectingMethodVisitor extends MethodVisitor {
         private final Set<String> collectedTypes;
         private String pendingType = null;
@@ -215,8 +215,8 @@ public final class ControllerQueryScanner {
         @Override
         public void visitMethodInsn(int opcode, String owner, String name,
                                     String descriptor, boolean isInterface) {
-            // Detect QueryInvoker.invoke() — capture the pending query type
-            if ("invoke".equals(name) && owner.contains("QueryInvoker")) {
+            // Detect QueryBus.send() — capture the pending query type
+            if ("send".equals(name) && owner.contains("QueryBus")) {
                 if (pendingType != null) {
                     collectedTypes.add(pendingType);
                     pendingType = null;

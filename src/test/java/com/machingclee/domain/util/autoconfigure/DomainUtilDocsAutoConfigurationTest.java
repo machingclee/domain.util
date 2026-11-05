@@ -1,14 +1,14 @@
 package com.machingclee.domain.util.autoconfigure;
 
-import com.machingclee.domain.util.common.command.AbstractCommandInvoker;
-import com.machingclee.domain.util.common.command.CustomCommandInvoker;
+import com.machingclee.domain.util.common.command.AbstractCommandBus;
+import com.machingclee.domain.util.common.command.CustomCommandBus;
 import com.machingclee.domain.util.common.event.SpringDomainEventDispatcher;
 import com.machingclee.domain.util.common.interfaces.AuditEvent;
 import com.machingclee.domain.util.common.interfaces.AuditEventRepository;
 import com.machingclee.domain.util.common.interfaces.Command;
 import com.machingclee.domain.util.common.interfaces.CommandAuditorPort;
 import com.machingclee.domain.util.common.interfaces.CommandHandler;
-import com.machingclee.domain.util.common.interfaces.CommandInvoker;
+import com.machingclee.domain.util.common.interfaces.CommandBus;
 import com.machingclee.domain.util.controller.DocController;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -44,30 +44,30 @@ class DomainUtilDocsAutoConfigurationTest {
     void createsDocControllerWhenAuditAutoConfigCreatesInvoker() {
         runner.withUserConfiguration(TransactionManagerConfig.class, SingleRepoConfig.class)
                 .run(context -> {
-                    assertThat(context).hasSingleBean(CustomCommandInvoker.class);
+                    assertThat(context).hasSingleBean(CustomCommandBus.class);
                     assertThat(context).hasSingleBean(DocController.class);
                 });
     }
 
     @Test
-    void createsDocControllerWhenUserDeclaresAbstractCommandInvoker() {
+    void createsDocControllerWhenUserDeclaresAbstractCommandBus() {
         runner.withUserConfiguration(TransactionManagerConfig.class, UserInvokerConfig.class)
                 .run(context -> {
-                    assertThat(context).doesNotHaveBean(CustomCommandInvoker.class);
-                    assertThat(context).hasSingleBean(AbstractCommandInvoker.class);
+                    assertThat(context).doesNotHaveBean(CustomCommandBus.class);
+                    assertThat(context).hasSingleBean(AbstractCommandBus.class);
                     assertThat(context).hasSingleBean(DocController.class);
                 });
     }
 
     @Test
-    void doesNotCreateDocControllerForNonAbstractCommandInvoker() {
+    void doesNotCreateDocControllerForNonAbstractCommandBus() {
         runner.withUserConfiguration(
                         TransactionManagerConfig.class,
                         SingleRepoConfig.class,
                         InterfaceOnlyInvokerConfig.class)
                 .run(context -> {
-                    assertThat(context).hasSingleBean(CommandInvoker.class);
-                    assertThat(context).doesNotHaveBean(AbstractCommandInvoker.class);
+                    assertThat(context).hasSingleBean(CommandBus.class);
+                    assertThat(context).doesNotHaveBean(AbstractCommandBus.class);
                     assertThat(context).doesNotHaveBean(DocController.class);
                 });
     }
@@ -107,18 +107,18 @@ class DomainUtilDocsAutoConfigurationTest {
     }
 
     /**
-     * Manual override path: user subclasses {@link AbstractCommandInvoker}
-     * instead of relying on {@link CustomCommandInvoker} auto-config.
+     * Manual override path: user subclasses {@link AbstractCommandBus}
+     * instead of relying on {@link CustomCommandBus} auto-config.
      */
     @Configuration(proxyBeanMethods = false)
     static class UserInvokerConfig {
         @Bean
-        AbstractCommandInvoker<SampleEvent> commandInvoker(
+        AbstractCommandBus<SampleEvent> commandBus(
                 ApplicationContext context,
                 PlatformTransactionManager transactionManager
         ) {
             SampleEventRepository repo = proxy(SampleEventRepository.class);
-            return new AbstractCommandInvoker<>(
+            return new AbstractCommandBus<>(
                     context,
                     new SpringDomainEventDispatcher(context),
                     transactionManager,
@@ -149,19 +149,19 @@ class DomainUtilDocsAutoConfigurationTest {
 
     @Configuration(proxyBeanMethods = false)
     static class InterfaceOnlyInvokerConfig {
-        static final CommandInvoker MARKER = new CommandInvoker() {
+        static final CommandBus MARKER = new CommandBus() {
             @Override
-            public <T extends Command<R>, R> R invoke(CommandHandler<T, R> handler, T command) {
+            public <T extends Command<R>, R> R send(CommandHandler<T, R> handler, T command) {
                 return null;
             }
 
             @Override
-            public <R> R invoke(Command<R> command) {
+            public <R> R send(Command<R> command) {
                 return null;
             }
 
             @Override
-            public <R> R invoke(Command<R> command, String requestId) {
+            public <R> R send(Command<R> command, String requestId) {
                 return null;
             }
 
@@ -172,7 +172,7 @@ class DomainUtilDocsAutoConfigurationTest {
         };
 
         @Bean
-        CommandInvoker commandInvoker() {
+        CommandBus commandBus() {
             return MARKER;
         }
     }

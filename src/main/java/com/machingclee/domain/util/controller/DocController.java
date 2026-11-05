@@ -1,6 +1,6 @@
 package com.machingclee.domain.util.controller;
 
-import com.machingclee.domain.util.common.command.AbstractCommandInvoker;
+import com.machingclee.domain.util.common.command.AbstractCommandBus;
 import com.machingclee.domain.util.common.dto.CommandEventFlowDTO;
 import com.machingclee.domain.util.common.dto.EntityMethodDTO;
 import com.machingclee.domain.util.common.dto.EntityNodeDTO;
@@ -12,7 +12,7 @@ import com.machingclee.domain.util.common.dto.ServiceNodeDTO;
 import com.machingclee.domain.util.common.factory.EntityFactoryService;
 import com.machingclee.domain.util.common.factory.EntityGraphService;
 import com.machingclee.domain.util.common.factory.ServiceGraphService;
-import com.machingclee.domain.util.common.query.DefaultQueryInvoker;
+import com.machingclee.domain.util.common.query.DefaultQueryBus;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.MediaType;
@@ -31,19 +31,19 @@ import java.util.stream.Collectors;
 @RequestMapping("/docs")
 public class DocController {
 
-    private final List<AbstractCommandInvoker> commandInvokers;
-    private final DefaultQueryInvoker queryInvoker;
+    private final List<AbstractCommandBus> commandBuses;
+    private final DefaultQueryBus queryBus;
     private final EntityFactoryService entityFactoryService;
     private final EntityGraphService entityGraphService;
     private final ServiceGraphService serviceGraphService;
 
-    public DocController(List<AbstractCommandInvoker> commandInvokers,
-                         DefaultQueryInvoker queryInvoker,
+    public DocController(List<AbstractCommandBus> commandBuses,
+                         DefaultQueryBus queryBus,
                          EntityFactoryService entityFactoryService,
                          EntityGraphService entityGraphService,
                          ServiceGraphService serviceGraphService) {
-        this.commandInvokers = commandInvokers;
-        this.queryInvoker = queryInvoker;
+        this.commandBuses = commandBuses;
+        this.queryBus = queryBus;
         this.entityFactoryService = entityFactoryService;
         this.entityGraphService = entityGraphService;
         this.serviceGraphService = serviceGraphService;
@@ -61,20 +61,20 @@ public class DocController {
 
     @GetMapping("/commands")
     APIResponseDTO<Object> getFlows() {
-        List<CommandEventFlowDTO> commands = commandInvokers
+        List<CommandEventFlowDTO> commands = commandBuses
                 .stream()
                 .flatMap(f -> f.getFlow().commands().stream())
                 .toList();
-        Map<String, PolicyDetailDTO> policies = commandInvokers.stream()
+        Map<String, PolicyDetailDTO> policies = commandBuses.stream()
                 .flatMap(f -> f.getFlow().policies().entrySet().stream())
                 .collect(Collectors.toMap(e -> e.getKey(), e -> e.getValue()));
-        Map<String, Map<String, Object>> schema = commandInvokers.stream()
+        Map<String, Map<String, Object>> schema = commandBuses.stream()
                 .flatMap(f -> f.getFlow().schema().entrySet().stream())
                 .collect(Collectors.toMap(
                         Map.Entry::getKey,
                         Map.Entry::getValue,
                         (existing, replacement) -> existing));
-        Map<String, Map<String, Object>> dtos = commandInvokers.stream()
+        Map<String, Map<String, Object>> dtos = commandBuses.stream()
                 .flatMap(f -> f.getFlow().dtos().entrySet().stream())
                 .collect(Collectors.toMap(
                         Map.Entry::getKey,
@@ -82,11 +82,11 @@ public class DocController {
                         (existing, replacement) -> existing));
 
         // Query flows
-        List<QueryFlowDTO> queries = queryInvoker != null
-                ? queryInvoker.getQueryFlow()
+        List<QueryFlowDTO> queries = queryBus != null
+                ? queryBus.getQueryFlow()
                 : List.of();
-        Map<String, Map<String, Object>> queryDtos = queryInvoker != null
-                ? queryInvoker.getQueryDtos()
+        Map<String, Map<String, Object>> queryDtos = queryBus != null
+                ? queryBus.getQueryDtos()
                 : Map.of();
 
         // Full entity graph (factories + domain methods + relations)

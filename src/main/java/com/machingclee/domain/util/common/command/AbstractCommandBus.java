@@ -31,7 +31,7 @@ import java.util.*;
 import java.util.stream.Collectors;
 
 /**
- * Abstract base class for CommandInvokers.
+ * Abstract base class for CommandBuses.
  * <p>
  * All shared invocation logic lives here. Subclasses only provide:
  * - the auditor
@@ -42,9 +42,9 @@ import java.util.stream.Collectors;
  * Designed for a single pipeline per application: the invoker registers all
  * {@link CommandHandler} beans in the context.
  */
-public abstract class AbstractCommandInvoker<E extends AuditEvent> implements CommandInvoker {
+public abstract class AbstractCommandBus<E extends AuditEvent> implements CommandBus {
 
-    private static final Logger logger = LoggerFactory.getLogger(AbstractCommandInvoker.class);
+    private static final Logger logger = LoggerFactory.getLogger(AbstractCommandBus.class);
 
     private final DomainEventDispatcher domainEventDispatcher;
     private final ApplicationContext context;
@@ -81,7 +81,7 @@ public abstract class AbstractCommandInvoker<E extends AuditEvent> implements Co
     // Constructor
     // -------------------------------------------------------------------------
 
-    protected AbstractCommandInvoker(
+    protected AbstractCommandBus(
             ApplicationContext context,
             DomainEventDispatcher domainEventDispatcher,
             PlatformTransactionManager transactionManager,
@@ -90,7 +90,7 @@ public abstract class AbstractCommandInvoker<E extends AuditEvent> implements Co
         this(context, domainEventDispatcher, transactionManager, auditor, eventRepository, null);
     }
 
-    protected AbstractCommandInvoker(
+    protected AbstractCommandBus(
             ApplicationContext context,
             DomainEventDispatcher domainEventDispatcher,
             PlatformTransactionManager transactionManager,
@@ -153,25 +153,25 @@ public abstract class AbstractCommandInvoker<E extends AuditEvent> implements Co
     }
 
     @Override
-    public <R> R invoke(Command<R> command) throws Exception {
-        return invoke(command, (String) null);
+    public <R> R send(Command<R> command) throws Exception {
+        return send(command, (String) null);
     }
 
-    public <R> R invoke(Command<R> command, String requestId) throws Exception {
+    public <R> R send(Command<R> command, String requestId) throws Exception {
         CommandHandler<?, ?> handler = getHandlerMap().get(command.getClass());
         if (handler == null) {
             throw new IllegalArgumentException(
                     "No handler registered for command: " + command.getClass().getSimpleName());
         }
-        return invoke((CommandHandler<Command<R>, R>) handler, command, requestId);
+        return send((CommandHandler<Command<R>, R>) handler, command, requestId);
     }
 
     @Override
-    public <T extends Command<R>, R> R invoke(CommandHandler<T, R> handler, T command) throws Exception {
-        return invoke(handler, command, null);
+    public <T extends Command<R>, R> R send(CommandHandler<T, R> handler, T command) throws Exception {
+        return send(handler, command, null);
     }
 
-    public <T extends Command<R>, R> R invoke(CommandHandler<T, R> handler, T command, String overrideRequestId)
+    public <T extends Command<R>, R> R send(CommandHandler<T, R> handler, T command, String overrideRequestId)
             throws Exception {
         String existingRequestId = overrideRequestId != null ? overrideRequestId : MDC.get(MdcContextKeys.REQUEST_ID);
         String requestId = existingRequestId != null ? existingRequestId : UUID.randomUUID().toString();

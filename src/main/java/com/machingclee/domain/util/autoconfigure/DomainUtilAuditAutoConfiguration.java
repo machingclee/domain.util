@@ -1,14 +1,14 @@
 package com.machingclee.domain.util.autoconfigure;
 
 import com.machingclee.domain.util.common.audit.AuditConfiguration;
-import com.machingclee.domain.util.common.command.AbstractCommandInvoker;
+import com.machingclee.domain.util.common.command.AbstractCommandBus;
 import com.machingclee.domain.util.common.command.CustomCommandAuditor;
-import com.machingclee.domain.util.common.command.CustomCommandInvoker;
+import com.machingclee.domain.util.common.command.CustomCommandBus;
 import com.machingclee.domain.util.common.event.DomainEventLogger;
 import com.machingclee.domain.util.common.interfaces.AuditEvent;
 import com.machingclee.domain.util.common.interfaces.AuditEventRepository;
 import com.machingclee.domain.util.common.interfaces.CommandAuditorPort;
-import com.machingclee.domain.util.common.interfaces.CommandInvoker;
+import com.machingclee.domain.util.common.interfaces.CommandBus;
 import com.machingclee.domain.util.common.interfaces.DomainEventDispatcher;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
@@ -70,8 +70,8 @@ public class DomainUtilAuditAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnMissingBean({CommandInvoker.class, AbstractCommandInvoker.class})
-    public CustomCommandInvoker commandInvoker(
+    @ConditionalOnMissingBean({CommandBus.class, AbstractCommandBus.class})
+    public CustomCommandBus commandBus(
             ApplicationContext context,
             DomainEventDispatcher domainEventDispatcher,
             PlatformTransactionManager transactionManager,
@@ -79,7 +79,7 @@ public class DomainUtilAuditAutoConfiguration {
             AuditEventRepository<?> eventRepository,
             AuditConfiguration auditConfiguration
     ) {
-        return new CustomCommandInvoker(
+        return new CustomCommandBus(
                 context,
                 domainEventDispatcher,
                 transactionManager,

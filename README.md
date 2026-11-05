@@ -6,7 +6,7 @@ Command → Event pipeline for Spring Boot. Add the dependency, provide an audit
 <dependency>
     <groupId>com.machingclee</groupId>
     <artifactId>domain-util</artifactId>
-    <version>0.2.10</version>
+    <version>0.2.11</version>
 </dependency>
 ```
 
@@ -61,7 +61,7 @@ public interface BlogcommentEventRepository extends AuditEventRepository<Blogcom
 }
 ```
 
-With exactly one `AuditEventRepository` bean, the library creates `CommandInvoker` for you. Inject that — do not subclass the auditor, invoker, or event logger.
+With exactly one `AuditEventRepository` bean, the library creates `CommandBus` for you. Inject that — do not subclass the auditor, command bus, or event logger.
 
 ## 3. Customize audit writes (`AuditConfiguration`)
 
@@ -156,7 +156,7 @@ The command invoker runs this handler once per **top-level** `invoke`, in `final
 
 So `record.getEvents()` is `findAllByRequestId` for that request: the command row, nested commands that reused the same request id, immediate events, and (on commit) POST_COMMIT events. On a failed chain those rows already have `success=false` and `failure_reason`.
 
-Nested `invoker.invoke` (policies) does **not** fire the handler again — the top-level invoke owns the snapshot.
+Nested `invoker.send` (policies) does **not** fire the handler again — the top-level invoke owns the snapshot.
 
 A throw from the handler is logged and swallowed; it does not change the command result.
 
@@ -188,11 +188,11 @@ Those original handlers are only `eventRepository.save(record.getAuditEvent())`.
 @RequiredArgsConstructor
 public class CommentController {
 
-    private final CommandInvoker commandInvoker;
+    private final CommandBus commandBus;
 
     @PostMapping("/comments")
     public void create(@RequestBody CreateCommentRequest request) throws Exception {
-        commandInvoker.invoke(new CreateCommentCommand(request.body()));
+        commandBus.send(new CreateCommentCommand(request.body()));
     }
 }
 ```
@@ -218,7 +218,7 @@ This block is **optional**. Omit it entirely unless we want `/docs` to show real
 
 The diagram uses `@Actor("Admin")` by default. If a command or query is invoked from an HTTP endpoint, and that endpoint carries a role-list annotation (for example `@RequiresRole(role = {ADMIN})`), we can point the scanner at that annotation. Non-empty scanned roles then **replace** `@Actor` on that node. Empty / missing roles leave `@Actor` in place.
 
-Startup, `CommandInvoker`, queries, audit rows, and `/docs` itself all work without this YAML. Missing properties are the same as:
+Startup, `CommandBus`, queries, audit rows, and `/docs` itself all work without this YAML. Missing properties are the same as:
 
 ```yaml
 domain-util:

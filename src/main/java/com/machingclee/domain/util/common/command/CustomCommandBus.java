@@ -9,11 +9,11 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.transaction.PlatformTransactionManager;
 
 /**
- * Concrete, ready-to-use CommandInvoker for consumers that do not need
- * to subclass AbstractCommandInvoker themselves.
+ * Concrete, ready-to-use CommandBus for consumers that do not need
+ * to subclass AbstractCommandBus themselves.
  * <p>
  * Auto-config creates this bean when there is exactly one
- * {@link AuditEventRepository}. Consumers normally inject {@code CommandInvoker}
+ * {@link AuditEventRepository}. Consumers normally inject {@code CommandBus}
  * and do not declare this class.
  * <p>
  * Manual wiring (multi-PU / override):
@@ -21,21 +21,21 @@ import org.springframework.transaction.PlatformTransactionManager;
  * <pre>
  * {@code
  * @Bean
- * public CustomCommandInvoker commandInvoker(
+ * public CustomCommandBus commandBus(
  *         ApplicationContext context,
  *         DomainEventDispatcher dispatcher,
  *         PlatformTransactionManager tm,
  *         CommandAuditorPort<? extends AuditEvent> auditor,
  *         AuditEventRepository<? extends AuditEvent> repo,
  *         AuditConfiguration audit) {
- *     return new CustomCommandInvoker(context, dispatcher, tm, auditor, repo, audit);
+ *     return new CustomCommandBus(context, dispatcher, tm, auditor, repo, audit);
  * }
  * }
  * </pre>
  */
-public class CustomCommandInvoker extends AbstractCommandInvoker<AuditEvent> {
+public class CustomCommandBus extends AbstractCommandBus<AuditEvent> {
 
-    public CustomCommandInvoker(
+    public CustomCommandBus(
             ApplicationContext context,
             DomainEventDispatcher domainEventDispatcher,
             PlatformTransactionManager transactionManager,
@@ -46,7 +46,7 @@ public class CustomCommandInvoker extends AbstractCommandInvoker<AuditEvent> {
     }
 
     @SuppressWarnings("unchecked")
-    public CustomCommandInvoker(
+    public CustomCommandBus(
             ApplicationContext context,
             DomainEventDispatcher domainEventDispatcher,
             PlatformTransactionManager transactionManager,

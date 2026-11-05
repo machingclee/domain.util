@@ -5,9 +5,9 @@ import com.machingclee.domain.util.common.event.SpringDomainEventDispatcher;
 import com.machingclee.domain.util.common.factory.EntityFactoryService;
 import com.machingclee.domain.util.common.factory.EntityGraphService;
 import com.machingclee.domain.util.common.factory.ServiceGraphService;
-import com.machingclee.domain.util.common.query.DefaultQueryInvoker;
+import com.machingclee.domain.util.common.query.DefaultQueryBus;
 import com.machingclee.domain.util.common.query.interfaces.QueryHandler;
-import com.machingclee.domain.util.common.query.interfaces.QueryInvoker;
+import com.machingclee.domain.util.common.query.interfaces.QueryBus;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -27,10 +27,10 @@ public class DomainUtilAutoConfiguration {
     }
 
     @Bean
-    @ConditionalOnMissingBean(QueryInvoker.class)
-    public DefaultQueryInvoker defaultQueryInvoker(List<QueryHandler<?, ?>> queryHandlers,
+    @ConditionalOnMissingBean(QueryBus.class)
+    public DefaultQueryBus defaultQueryBus(List<QueryHandler<?, ?>> queryHandlers,
                                                    ApplicationContext context) {
-        return new DefaultQueryInvoker(queryHandlers, context);
+        return new DefaultQueryBus(queryHandlers, context);
     }
 
     @Bean

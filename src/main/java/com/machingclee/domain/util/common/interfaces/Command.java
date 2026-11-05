@@ -12,7 +12,7 @@ package com.machingclee.domain.util.common.interfaces;
  * <p>
  * The type parameter R is intentionally unused inside this interface — it
  * exists
- * purely to let {@code CommandInvoker.invoke(Command<R>)} infer the return type
+ * purely to let {@code CommandBus.send(Command<R>)} infer the return type
  * at the call site without an unchecked cast.
  */
 @SuppressWarnings("java:S2326") // "unused generic type" — kept intentionally for call-site type inference

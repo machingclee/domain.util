@@ -2,7 +2,7 @@ package com.machingclee.domain.util.common.interfaces;
 
 /**
  * Common interface for audit event entities (EChargeEvent, EcapiEvent).
- * Allows AbstractCommandInvoker to work with both event types generically.
+ * Allows AbstractCommandBus to work with both event types generically.
  */
 public interface AuditEvent {
     Integer getId();

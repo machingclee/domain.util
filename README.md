@@ -12,6 +12,19 @@ Command → Event pipeline for Spring Boot. Add the dependency, provide an audit
 
 Java 17+, Spring Boot 3.x / 4.x.
 
+## Contents
+
+- [1. Audit entity](#1-audit-entity)
+- [2. Audit repository](#2-audit-repository)
+- [3. Customize audit writes (`AuditConfiguration`)](#3-customize-audit-writes-auditconfiguration)
+  - [Row pipeline (pre / post)](#row-pipeline-pre--post)
+  - [After-transaction snapshot (`addAfterTransactionHandler`)](#after-transaction-snapshot-addaftertransactionhandler)
+  - [Replace save (override)](#replace-save-override)
+- [4. Use it in a controller](#4-use-it-in-a-controller)
+  - [`commandBus.send` and `queryBus.send`](#commandbussend-and-querybussend)
+- [5. Event storming documentation](#5-event-storming-documentation)
+- [6. `application.yml` (optional — docs roles only)](#6-applicationyml-optional--docs-roles-only)
+
 ## 1. Audit entity
 
 Implement `AuditEvent` with a no-arg constructor. `@Table` decides where rows are stored.
@@ -218,7 +231,21 @@ Queries work the same way: simply inject `QueryHandler` which is already created
 
 ![queryBus.send](docs/query-send.png)
 
-## 5. `application.yml` (optional — docs roles only)
+## 5. Event storming documentation
+
+The library builds this diagram from the running application. We do not draw it by hand.
+
+Dependency injection collects every `CommandHandler`, `QueryHandler`, and `Policy` bean. ASM then reads the bytecode of those classes and of the controllers:
+
+- a controller method that calls `commandBus.send(new XxxCommand())`
+- a `Policy` `@EventListener` that calls `commandBus.send(new XxxCommand())`
+- a `CommandHandler` that calls `eventQueue.add` or `eventQueue.addTransactional`
+
+`DocController` serves that graph at `/docs/commands`. `/docs/commands/diagram` opens the picture.
+
+![Event storming diagram](docs/event-storming.jpg)
+
+## 6. `application.yml` (optional — docs roles only)
 
 This block is **optional**. Omit it entirely unless we want `/docs` to show real controller roles instead of the `@Actor` labels on Command / Query types.
 

@@ -1,0 +1,104 @@
+@startuml
+start
+repeat
+  :AbstractCommandBus.send
+----
+Resolve CommandHandler;
+  if (handler registered?) then (yes)
+    :AbstractCommandBus.send
+----
+Set MDC requestId;
+    :CustomCommandAuditor.logCommandInTransaction
+----
+REQUIRES_NEW commit
+success=false
+before the business TX;
+    if (nested and a transaction is active?) then (yes)
+      :CommandHandler.handle
+----
+Join the parent transaction;
+    else (no)
+      :AbstractCommandBus.send
+----
+Open a new transactionTemplate;
+      :CommandHandler.handle
+----
+Run inside that transaction;
+    endif
+    if (CommandHandler.handle threw?) then (yes)
+      :CustomCommandAuditor.logFailure
+----
+Stamp failure_reason
+dispatch is not called
+Queued events are not handled;
+      if (top-level send?) then (yes)
+        :AbstractCommandBus.markEventsFailed
+----
+Mark the other event rows for this request as failed;
+        :AbstractCommandBus.runAfterTransaction
+----
+Run the after-transaction callback;
+      else (no)
+        :AbstractCommandBus.send
+----
+Do not mark the parent command's events as failed
+Do not run the after-transaction callback;
+      endif
+      stop
+    else (no)
+      :SpringDomainEventDispatcher.dispatch
+----
+DomainEventLogger persists this event
+then Policy @EventListener runs;
+      if (Policy calls commandBus.send?) then (yes)
+        if (that send threw?) then (yes)
+          :CustomCommandAuditor.logFailure
+----
+Stop this queue
+Later events are not published;
+          if (top-level send?) then (yes)
+            :AbstractCommandBus.markEventsFailed
+----
+Mark the other event rows for this request as failed;
+            :AbstractCommandBus.runAfterTransaction
+----
+Run the after-transaction callback;
+          else (no)
+            :AbstractCommandBus.send
+----
+Do not mark the parent command's events as failed
+Do not run the after-transaction callback;
+          endif
+          stop
+        else (no)
+          :Policy
+----
+Nested commandBus.send
+same requestId;
+        endif
+      else (no)
+        :CustomCommandAuditor.logSuccess
+----
+Stamp success in REQUIRES_NEW;
+        if (top-level send?) then (yes)
+          :AbstractCommandBus.runAfterTransaction
+----
+Run the after-transaction callback;
+        else (no)
+          :AbstractCommandBus.send
+----
+Nested send does not run the after-transaction callback;
+        endif
+        stop
+      endif
+    endif
+  else (no)
+    :AbstractCommandBus.send
+----
+Throw IllegalArgumentException;
+    stop
+  endif
+repeat while (Policy calls commandBus.send?) is (yes)
+->no;
+stop
+@enduml

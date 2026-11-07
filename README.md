@@ -212,6 +212,12 @@ public class CreateCommentHandler implements CommandHandler<CreateCommentCommand
 
 Queries work the same way: simply inject `QueryHandler` which is already created by the library.
 
+### `commandBus.send` and `queryBus.send`
+
+![commandBus.send](docs/command-send.png)
+
+![queryBus.send](docs/query-send.png)
+
 ## 5. `application.yml` (optional — docs roles only)
 
 This block is **optional**. Omit it entirely unless we want `/docs` to show real controller roles instead of the `@Actor` labels on Command / Query types.

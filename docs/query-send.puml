@@ -1,0 +1,38 @@
+@startuml
+start
+:DefaultQueryBus.send
+----
+requestId already in MDC?;
+if (requestId in MDC?) then (yes)
+  :DefaultQueryBus.send
+----
+Reuse it for logs only;
+else (no)
+  :DefaultQueryBus.send
+----
+Put a new requestId in MDC;
+endif
+if (QueryHandler registered?) then (yes)
+  :QueryHandler.handle
+----
+Read-only, no audit row;
+  :DefaultQueryBus.send
+----
+Return R;
+  if (this send opened MDC?) then (yes)
+    :DefaultQueryBus.send
+----
+Remove requestId from MDC;
+  else (no)
+    :DefaultQueryBus.send
+----
+Leave the caller's requestId;
+  endif
+  stop
+else (no)
+  :DefaultQueryBus.send
+----
+Throw IllegalArgumentException;
+  stop
+endif
+@enduml

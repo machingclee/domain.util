@@ -549,9 +549,9 @@ public abstract class AbstractCommandBus<E extends AuditEvent> implements Comman
                 // (external events): the visualizer uses it to draw their bounding box,
                 // since they have no command to inherit one from.
                 String fromEventContext = listensToEvent ? resolveBoundedContext(firstParam) : "";
-                String invariant = (invariantAnnotation != null && invariantAnnotation.value().length > 0)
-                        ? stripCommonLeadingWhitespace(invariantAnnotation.value()[0])
-                        : null;
+                String invariant = invariantAnnotation == null
+                        ? null
+                        : joinInvariantLines(invariantAnnotation.value());
 
                 List<Class<?>> nextCommands = scannedCommands.getOrDefault(method.getName(), List.of());
                 if (nextCommands.size() > 1) {
@@ -678,6 +678,17 @@ public abstract class AbstractCommandBus<E extends AuditEvent> implements Comman
             }
         }
         return null;
+    }
+
+    /**
+     * One policy method is one flow. Every {@code @Invariant} value is kept,
+     * separated by a newline, then de-indented as a single block.
+     */
+    static String joinInvariantLines(String[] values) {
+        if (values == null || values.length == 0) {
+            return null;
+        }
+        return stripCommonLeadingWhitespace(String.join("\n", values));
     }
 
     /**

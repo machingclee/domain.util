@@ -26,6 +26,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -35,6 +36,25 @@ class AbstractCommandBusTest {
     @AfterEach
     void clearMdc() {
         MDC.clear();
+    }
+
+    @Test
+    void invariantValuesJoinOnNewlines() {
+        assertEquals(
+                "A pin whose folder or script was deleted is removed\n"
+                        + "Remaining pins keep contiguous orderings 0..n-1",
+                AbstractCommandBus.joinInvariantLines(new String[] {
+                        "A pin whose folder or script was deleted is removed",
+                        "Remaining pins keep contiguous orderings 0..n-1"
+                }));
+    }
+
+    @Test
+    void singleInvariantKeepsItsOwnLineBreaks() {
+        assertEquals("line one\nline two",
+                AbstractCommandBus.joinInvariantLines(new String[] {"    line one\n    line two"}));
+        assertNull(AbstractCommandBus.joinInvariantLines(new String[0]));
+        assertNull(AbstractCommandBus.joinInvariantLines(null));
     }
 
     @Test

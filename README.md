@@ -6,7 +6,7 @@ Command → Event pipeline for Spring Boot. Add the dependency, provide an audit
 <dependency>
     <groupId>com.machingclee</groupId>
     <artifactId>domain-util</artifactId>
-    <version>0.2.12</version>
+    <version>0.4.0</version>
 </dependency>
 ```
 
@@ -239,7 +239,7 @@ Dependency injection collects every `CommandHandler`, `QueryHandler`, and `Polic
 
 - a controller method that calls `commandBus.send(new XxxCommand())`
 - a `Policy` `@EventListener` that calls `commandBus.send(new XxxCommand())`
-- a `CommandHandler` that calls `eventQueue.add` or `eventQueue.addTransactional`
+- a `CommandHandler` that calls `eventQueue.add` or `eventQueue.addTransactional`, including when that call sits in a collaborator method the handler invokes
 
 `DocController` serves that graph at `/docs/commands`. `/docs/commands/diagram` opens the picture.
 

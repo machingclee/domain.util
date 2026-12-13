@@ -553,20 +553,15 @@ public abstract class AbstractCommandBus<E extends AuditEvent> implements Comman
                         ? null
                         : joinInvariantLines(invariantAnnotation.value());
 
-                List<Class<?>> nextCommands = scannedCommands.getOrDefault(method.getName(), List.of());
-                if (nextCommands.size() > 1) {
-                    throw new IllegalStateException(
-                            "Policy " + policyName + "." + method.getName() +
-                                    " dispatches " + nextCommands.size() + " commands. " +
-                                    "A policy must dispatch exactly one command (DDD rule).");
-                }
-                if (nextCommands.isEmpty()) {
-                    flows.add(new PolicyFlowEntryDTO(fromEvent, null, invariant, fromEventContext));
-                } else {
-                    for (Class<?> cmd : nextCommands) {
-                        flows.add(new PolicyFlowEntryDTO(fromEvent, cmd.getSimpleName(), invariant, fromEventContext));
-                    }
-                }
+                List<String> commandNames = scannedCommands
+                        .getOrDefault(method.getName(), List.of())
+                        .stream()
+                        .map(Class::getSimpleName)
+                        .distinct()
+                        .toList();
+                String firstCommand = commandNames.isEmpty() ? null : commandNames.get(0);
+                flows.add(new PolicyFlowEntryDTO(
+                        fromEvent, firstCommand, invariant, fromEventContext, commandNames));
             }
 
             logger.info("Auto-detected policy flows for {}: {}", policyName, flows);
@@ -609,7 +604,7 @@ public abstract class AbstractCommandBus<E extends AuditEvent> implements Comman
                 PolicyFlowEntryDTO flow = flows.get(i);
                 if (name.equals(flow.fromEvent()) && flow.fromEventContext().isEmpty()) {
                     flows.set(i, new PolicyFlowEntryDTO(
-                            flow.fromEvent(), flow.toCommand(), flow.invariant(), context));
+                            flow.fromEvent(), flow.toCommand(), flow.invariant(), context, flow.toCommands()));
                 }
             }
             policyDetails.put(policy, new PolicyDetailDTO(flows));

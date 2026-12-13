@@ -1,7 +1,6 @@
 package com.machingclee.domain.util.common.bytecodescanner;
 
 import io.swagger.v3.oas.annotations.Operation;
-import org.objectweb.asm.*;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.aop.support.AopUtils;
@@ -9,7 +8,6 @@ import org.springframework.context.ApplicationContext;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.*;
 
-import java.io.InputStream;
 import java.lang.reflect.Method;
 import java.util.*;
 
@@ -236,107 +234,14 @@ public final class ControllerCommandScanner {
     /**
      * Scans the bytecode of the given class for methods whose names appear in
      * {@code targetMethodNames}, tracking which Command types are passed to
-     * {@code CommandBus.send()}.
+     * {@code CommandBus.send()}, directly or through wrapped helper/collaborator/lambda calls.
      *
      * @return map of method name → set of Command internal class names
      */
     static Map<String, Set<String>> scanInvokeCalls(
             Class<?> targetClass,
             Set<String> targetMethodNames) {
-
-        Map<String, Set<String>> methodToCommands = new LinkedHashMap<>();
-
-        try {
-            String classResourcePath = targetClass.getName().replace('.', '/') + ".class";
-            ClassLoader classLoader = targetClass.getClassLoader();
-            if (classLoader == null) {
-                classLoader = ClassLoader.getSystemClassLoader();
-            }
-            InputStream is = classLoader.getResourceAsStream(classResourcePath);
-            if (is == null) {
-                logger.warn("Cannot find class resource for {}", targetClass.getName());
-                return Map.of();
-            }
-
-            ClassReader classReader = new ClassReader(is);
-            classReader.accept(new ClassVisitor(Opcodes.ASM9) {
-                @Override
-                public MethodVisitor visitMethod(int access, String name, String descriptor,
-                                                 String signature, String[] exceptions) {
-                    if (targetMethodNames.contains(name)) {
-                        Set<String> collected = new LinkedHashSet<>();
-                        methodToCommands.put(name, collected);
-                        return new InvokeCollectingMethodVisitor(collected);
-                    }
-                    return null;
-                }
-            }, ClassReader.SKIP_FRAMES);
-        } catch (Exception e) {
-            logger.warn("Failed to scan send calls in {}: {}",
-                    targetClass.getSimpleName(), e.getMessage());
-            return Map.of();
-        }
-
-        return methodToCommands;
-    }
-
-    /**
-     * ASM MethodVisitor that tracks the most-recently-instantiated type and
-     * captures it when {@code CommandBus.send()} is called.
-     * <p>
-     * Handles both direct instantiation ({@code new XxxCommand()}) and
-     * builder/factory chains ({@code XxxCommand.builder()...build()}).
-     * This is the same technique used by {@link PolicyCommandScanner}.
-     */
-    private static class InvokeCollectingMethodVisitor extends MethodVisitor {
-
-        private final Set<String> collectedTypes;
-        private String pendingType = null;
-        private boolean newPending = false;
-
-        InvokeCollectingMethodVisitor(Set<String> collectedTypes) {
-            super(Opcodes.ASM9);
-            this.collectedTypes = collectedTypes;
-        }
-
-        @Override
-        public void visitTypeInsn(int opcode, String type) {
-            if (opcode == Opcodes.NEW) {
-                pendingType = type;
-                newPending = true;
-            }
-        }
-
-        @Override
-        public void visitMethodInsn(int opcode, String owner, String name,
-                                    String descriptor, boolean isInterface) {
-
-            // Detect CommandBus.send() — capture the pending command type
-            if ("send".equals(name) && owner.contains("CommandBus")) {
-                if (pendingType != null) {
-                    collectedTypes.add(pendingType);
-                    pendingType = null;
-                    newPending = false;
-                }
-            } else if ("<init>".equals(name)) {
-                newPending = false;
-            } else if (!newPending) {
-                String returnType = extractObjectReturnType(descriptor);
-                if (returnType != null) {
-                    pendingType = returnType;
-                }
-            }
-        }
-
-        private static String extractObjectReturnType(String descriptor) {
-            int returnStart = descriptor.lastIndexOf(')') + 1;
-            if (returnStart <= 0 || returnStart >= descriptor.length()) return null;
-            String returnDesc = descriptor.substring(returnStart);
-            if (returnDesc.startsWith("L") && returnDesc.endsWith(";")) {
-                return returnDesc.substring(1, returnDesc.length() - 1);
-            }
-            return null;
-        }
+        return PolicyCommandScanner.scanSendCalls(targetClass, targetMethodNames);
     }
 
     // -------------------------------------------------------------------------

@@ -8,8 +8,11 @@ import com.machingclee.domain.util.common.factory.ServiceGraphService;
 import com.machingclee.domain.util.common.query.DefaultQueryBus;
 import com.machingclee.domain.util.common.query.interfaces.QueryHandler;
 import com.machingclee.domain.util.common.query.interfaces.QueryBus;
+import io.micrometer.observation.ObservationPredicate;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ApplicationEventPublisher;
@@ -18,7 +21,7 @@ import org.springframework.context.annotation.Bean;
 import java.util.List;
 
 @AutoConfiguration
-@EnableConfigurationProperties(DomainUtilDocsProperties.class)
+@EnableConfigurationProperties({DomainUtilDocsProperties.class, DomainUtilTracingProperties.class})
 public class DomainUtilAutoConfiguration {
 
     @Bean
@@ -52,5 +55,12 @@ public class DomainUtilAutoConfiguration {
     @Bean
     public ServiceGraphService serviceGraphService(ApplicationContext context) {
         return new ServiceGraphService(context);
+    }
+
+    @Bean
+    @ConditionalOnClass(name = "io.micrometer.observation.ObservationPredicate")
+    @ConditionalOnProperty(prefix = "domain-util.tracing", name = "enabled", havingValue = "false")
+    public ObservationPredicate domainUtilObservationPredicate() {
+        return (name, context) -> !name.startsWith("domain-util.");
     }
 }

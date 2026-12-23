@@ -11,6 +11,7 @@ import com.machingclee.domain.util.common.interfaces.AuditEventRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import io.micrometer.observation.annotation.Observed;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -83,6 +84,7 @@ public class DomainEventLogger {
     }
 
     @EventListener
+    @Observed(name = "domain-util.event.record-sync", contextualName = "DomainEventLogger.recordSynchronousEvent")
     public void recordSynchronousEvent(EventWrapper<Object> wrapperEvent) {
         if (wrapperEvent.getTiming() != DispatchTiming.IMMEDIATE)
             return;
@@ -110,6 +112,7 @@ public class DomainEventLogger {
      * has already been cleared by the time this listener runs.
      */
     @TransactionalEventListener(phase = TransactionPhase.AFTER_COMMIT, fallbackExecution = true)
+    @Observed(name = "domain-util.event.record-tx", contextualName = "DomainEventLogger.recordTransactionalEvent")
     public void recordTransactionalEvent(EventWrapper<Object> wrapperEvent) {
         if (wrapperEvent.getTiming() != DispatchTiming.POST_COMMIT)
             return;

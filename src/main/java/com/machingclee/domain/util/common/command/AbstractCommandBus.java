@@ -14,6 +14,7 @@ import com.machingclee.domain.util.common.dto.*;
 import com.machingclee.domain.util.common.event.SmartEventQueue;
 import com.machingclee.domain.util.common.event.specialevent.ToBeArrangedEvent;
 import com.machingclee.domain.util.common.interfaces.*;
+import io.micrometer.observation.annotation.Observed;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -153,6 +154,7 @@ public abstract class AbstractCommandBus<E extends AuditEvent> implements Comman
     }
 
     @Override
+    @Observed(name = "domain-util.command.send", contextualName = "CommandBus.send")
     public <R> R send(Command<R> command) throws Exception {
         return send(command, (String) null);
     }
@@ -167,6 +169,7 @@ public abstract class AbstractCommandBus<E extends AuditEvent> implements Comman
     }
 
     @Override
+    @Observed(name = "domain-util.command.send", contextualName = "CommandBus.send")
     public <T extends Command<R>, R> R send(CommandHandler<T, R> handler, T command) throws Exception {
         return send(handler, command, null);
     }

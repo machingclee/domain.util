@@ -5,6 +5,7 @@ import com.machingclee.domain.util.common.MdcContextKeys;
 import com.machingclee.domain.util.common.interfaces.DomainEventDispatcher;
 
 import com.machingclee.domain.util.common.interfaces.EventQueue;
+import io.micrometer.observation.annotation.Observed;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -28,12 +29,14 @@ public class SpringDomainEventDispatcher implements DomainEventDispatcher {
     }
 
     @Override
+    @Observed(name = "domain-util.event.dispatch-now", contextualName = "SpringDomainEventDispatcher.dispatchNow")
     public void dispatchNow(EventQueue eventQueue, String requestId) {
         // Backward-compatible: dispatch all events immediately
         dispatchEvents(eventQueue.getEvents(), requestId);
     }
 
     @Override
+    @Observed(name = "domain-util.event.dispatch", contextualName = "SpringDomainEventDispatcher.dispatch")
     public void dispatch(EventQueue eventQueue, String requestId) {
         // Dispatch immediate events right away
         dispatchEvents(eventQueue.getImmediateEvents(), requestId);

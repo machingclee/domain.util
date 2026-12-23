@@ -10,6 +10,7 @@ import com.machingclee.domain.util.common.interfaces.AuditEventRepository;
 import com.machingclee.domain.util.common.interfaces.CommandAuditorPort;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
+import io.micrometer.observation.annotation.Observed;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.slf4j.MDC;
@@ -53,6 +54,7 @@ public class CustomCommandAuditor<E extends AuditEvent> implements CommandAudito
     }
 
     @Override
+    @Observed(name = "domain-util.audit.log-command", contextualName = "CustomCommandAuditor.logCommandInTransaction")
     public <T> E logCommandInTransaction(T command, String requestId) {
         E event = eventFactory.get();
         try {
@@ -81,6 +83,7 @@ public class CustomCommandAuditor<E extends AuditEvent> implements CommandAudito
     }
 
     @Override
+    @Observed(name = "domain-util.audit.log-event", contextualName = "CustomCommandAuditor.logEventInTransaction")
     public <T> E logEventInTransaction(T domainEvent, String requestId) {
         E event = eventFactory.get();
         try {
@@ -107,6 +110,7 @@ public class CustomCommandAuditor<E extends AuditEvent> implements CommandAudito
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Observed(name = "domain-util.audit.log-success", contextualName = "CustomCommandAuditor.logSuccess")
     public void logSuccess(int eventId) {
         E event = eventRepository.findById(eventId).orElse(null);
         if (event == null)
@@ -118,6 +122,7 @@ public class CustomCommandAuditor<E extends AuditEvent> implements CommandAudito
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Observed(name = "domain-util.audit.log-failure", contextualName = "CustomCommandAuditor.logFailure")
     public void logFailure(int eventId, String error) {
         E event = eventRepository.findById(eventId).orElse(null);
         if (event == null)

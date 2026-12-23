@@ -2,6 +2,7 @@ package com.machingclee.domain.util.common.audit;
 
 import com.machingclee.domain.util.common.interfaces.AuditEvent;
 import com.machingclee.domain.util.common.interfaces.AuditEventRepository;
+import io.micrometer.observation.annotation.Observed;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -121,6 +122,7 @@ public class AuditConfiguration {
         commands.bindOriginal(handler);
     }
 
+    @Observed(name = "domain-util.audit.execute-command", contextualName = "AuditConfiguration.executeCommand")
     public void executeCommand(CommandAuditRecord record) throws Exception {
         if (shouldBufferCommand(record.getRequestId())) {
             remember(record.getRequestId(), record.getAuditEvent());
@@ -182,6 +184,7 @@ public class AuditConfiguration {
         events.bindOriginal(handler);
     }
 
+    @Observed(name = "domain-util.audit.execute-event", contextualName = "AuditConfiguration.executeEvent")
     public void executeEvent(EventAuditRecord record) throws Exception {
         if (shouldBufferEvent(record.getRequestId())) {
             remember(record.getRequestId(), record.getAuditEvent());
@@ -246,6 +249,7 @@ public class AuditConfiguration {
      * failures never abort the caller.
      */
     @SuppressWarnings({"unchecked", "rawtypes"})
+    @Observed(name = "domain-util.audit.flush-buffer", contextualName = "AuditConfiguration.flushBuffer")
     public void flushBuffer(String requestId, AuditEventRepository<? extends AuditEvent> repository) {
         if (requestId == null || requestId.isBlank()) {
             return;
@@ -285,6 +289,7 @@ public class AuditConfiguration {
      * Framework use only. Invoked by the command invoker after a top-level
      * command transaction (and failure stamps) have finished.
      */
+    @Observed(name = "domain-util.audit.after-tx", contextualName = "AuditConfiguration.executeAfterTransaction")
     public void executeAfterTransaction(String requestId, boolean committed,
             AuditEventRepository<? extends AuditEvent> repository) {
         if (requestId == null || requestId.isBlank()) {

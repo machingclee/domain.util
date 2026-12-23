@@ -118,11 +118,11 @@ class DomainUtilDocsAutoConfigurationTest {
                 PlatformTransactionManager transactionManager
         ) {
             SampleEventRepository repo = proxy(SampleEventRepository.class);
-            return new AbstractCommandBus<>(
+            return new AbstractCommandBus<SampleEvent>(
                     context,
                     new SpringDomainEventDispatcher(context),
                     transactionManager,
-                    new CommandAuditorPort<>() {
+                    new CommandAuditorPort<SampleEvent>() {
                         @Override
                         public <T> SampleEvent logCommandInTransaction(T command, String requestId) {
                             return new SampleEvent();

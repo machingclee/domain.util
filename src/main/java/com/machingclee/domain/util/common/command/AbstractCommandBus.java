@@ -183,11 +183,13 @@ public abstract class AbstractCommandBus<E extends AuditEvent> implements Comman
         logger.info("Command: {}, isNested: {}, requestId: {}",
                 command.getClass().getSimpleName(), isNestedCommand, requestId);
 
-        // 2. Log the command in its own committed transaction BEFORE any business
-        // logic.
-        // logCommandInTransaction is @Transactional(REQUIRES_NEW) so it commits
-        // independently,
-        // regardless of what happens in the main transaction.
+        if (!isNestedCommand && auditConfiguration != null) {
+            auditConfiguration.beginBuffer(requestId);
+        }
+
+        // 2. Log the command before any business logic. When per-request
+        // buffering is active (default pipeline with no custom row handlers),
+        // the row is kept in memory and flushed once in finally.
         E commandEvent = auditor.logCommandInTransaction(command, requestId);
 
         boolean committed = false;
@@ -295,6 +297,9 @@ public abstract class AbstractCommandBus<E extends AuditEvent> implements Comman
             throw e;
         } finally {
             if (!isNestedCommand) {
+                if (auditConfiguration != null) {
+                    auditConfiguration.flushBuffer(requestId, eventRepository);
+                }
                 runAfterTransaction(requestId, committed);
                 RequestSequence.clear();
                 MDC.clear();
@@ -321,6 +326,9 @@ public abstract class AbstractCommandBus<E extends AuditEvent> implements Comman
     private void stampCommandSuccess(E commandEvent) {
         Integer id = commandEvent.getId();
         if (id == null) {
+            if (auditConfiguration != null && auditConfiguration.isBuffering(commandEvent.getRequestId())) {
+                commandEvent.setSuccess(true);
+            }
             return;
         }
         auditor.logSuccess(id);
@@ -329,6 +337,10 @@ public abstract class AbstractCommandBus<E extends AuditEvent> implements Comman
     private void stampCommandFailure(E commandEvent, Throwable error) {
         Integer id = commandEvent.getId();
         if (id == null) {
+            if (auditConfiguration != null && auditConfiguration.isBuffering(commandEvent.getRequestId())) {
+                commandEvent.setSuccess(false);
+                commandEvent.setFailureReason(stackTraceOf(error));
+            }
             return;
         }
         auditor.logFailure(id, stackTraceOf(error));
@@ -385,6 +397,10 @@ public abstract class AbstractCommandBus<E extends AuditEvent> implements Comman
      * so it always commits even when the caller is in a rolled-back context.
      */
     private void markEventsFailed(String requestId, String reason) {
+        if (auditConfiguration != null && auditConfiguration.isBuffering(requestId)) {
+            auditConfiguration.markEventsFailed(requestId, reason);
+            return;
+        }
         requiresNewTemplate.execute(status -> {
             eventRepository.findAllByRequestId(requestId).forEach(evt -> {
                 if (Boolean.FALSE.equals(evt.getSuccess()))

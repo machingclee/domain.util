@@ -73,6 +73,11 @@ public class AuditConfiguration {
      * whole command chain. Append-only on the command thread.
      */
     private final ConcurrentHashMap<String, List<AuditEvent>> pendingEvents = new ConcurrentHashMap<>();
+    /**
+     * Request IDs currently buffering audit writes for a single flush at the
+     * end of the top-level command transaction.
+     */
+    private final java.util.Set<String> activeBuffers = ConcurrentHashMap.newKeySet();
 
     private TransactionTemplate persistTemplate;
     private TransactionTemplate requiresNewTemplate;
@@ -117,6 +122,10 @@ public class AuditConfiguration {
     }
 
     public void executeCommand(CommandAuditRecord record) throws Exception {
+        if (shouldBufferCommand(record.getRequestId())) {
+            remember(record.getRequestId(), record.getAuditEvent());
+            return;
+        }
         try {
             commands.execute(record);
         } finally {
@@ -174,6 +183,10 @@ public class AuditConfiguration {
     }
 
     public void executeEvent(EventAuditRecord record) throws Exception {
+        if (shouldBufferEvent(record.getRequestId())) {
+            remember(record.getRequestId(), record.getAuditEvent());
+            return;
+        }
         try {
             events.execute(record);
         } finally {
@@ -202,15 +215,85 @@ public class AuditConfiguration {
     }
 
     /**
+     * Framework use only. Starts buffering command and domain-event audit rows
+     * for {@code requestId} so they are persisted in a single
+     * {@code REQUIRES_NEW} {@code saveAll} call when the top-level command
+     * finishes. Buffering is automatically bypassed for pipelines that register
+     * custom pre/post handlers or overrides.
+     */
+    public void beginBuffer(String requestId) {
+        if (requestId == null || requestId.isBlank()) {
+            return;
+        }
+        if (commands.hasCustomHandlers() && events.hasCustomHandlers()) {
+            return;
+        }
+        activeBuffers.add(requestId);
+    }
+
+    /**
+     * Framework use only. Whether {@code requestId} is currently buffering
+     * audit writes in memory.
+     */
+    public boolean isBuffering(String requestId) {
+        return requestId != null && !requestId.isBlank() && activeBuffers.contains(requestId);
+    }
+
+    /**
+     * Framework use only. Persists any buffered (unsaved) audit rows for
+     * {@code requestId} in a single {@code REQUIRES_NEW} transaction via
+     * {@code repository.saveAll}. Errors are logged and swallowed so audit
+     * failures never abort the caller.
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public void flushBuffer(String requestId, AuditEventRepository<? extends AuditEvent> repository) {
+        if (requestId == null || requestId.isBlank()) {
+            return;
+        }
+        activeBuffers.remove(requestId);
+        List<AuditEvent> pending = pendingEvents.get(requestId);
+        if (pending == null || pending.isEmpty() || repository == null) {
+            return;
+        }
+        List<AuditEvent> unsaved = new ArrayList<>();
+        for (AuditEvent event : pending) {
+            if (event.getId() == null) {
+                unsaved.add(event);
+            }
+        }
+        if (unsaved.isEmpty()) {
+            return;
+        }
+        try {
+            runRequiresNew(batch -> ((AuditEventRepository) repository).saveAll(batch), unsaved);
+            logger.info("AUDIT: Flushed {} buffered audit row(s) for requestId={}", unsaved.size(), requestId);
+        } catch (Exception e) {
+            logger.error("AUDIT ERROR: Failed to flush {} buffered audit row(s) for requestId={}: {}",
+                    unsaved.size(), requestId, e.getMessage(), e);
+        }
+    }
+
+    private boolean shouldBufferCommand(String requestId) {
+        return isBuffering(requestId) && !commands.hasCustomHandlers();
+    }
+
+    private boolean shouldBufferEvent(String requestId) {
+        return isBuffering(requestId) && !events.hasCustomHandlers();
+    }
+
+    /**
      * Framework use only. Invoked by the command invoker after a top-level
      * command transaction (and failure stamps) have finished.
      */
     public void executeAfterTransaction(String requestId, boolean committed,
             AuditEventRepository<? extends AuditEvent> repository) {
-        if (afterTransactionHandlers.isEmpty() || requestId == null || requestId.isBlank()) {
+        if (requestId == null || requestId.isBlank()) {
             return;
         }
         List<AuditEvent> snapshot = drainPending(requestId);
+        if (afterTransactionHandlers.isEmpty()) {
+            return;
+        }
         AfterTransactionRecord record = new AfterTransactionRecord(requestId, committed, snapshot);
         for (AuditHandler<AfterTransactionRecord> handler : afterTransactionHandlers) {
             try {
@@ -380,6 +463,10 @@ public class AuditConfiguration {
 
         private void override(AuditHandler<T> handler) {
             this.overrideHandler = Objects.requireNonNull(handler, name + " override audit handler");
+        }
+
+        private boolean hasCustomHandlers() {
+            return overrideHandler != null || !preHandlers.isEmpty() || !postHandlers.isEmpty();
         }
 
         private AuditHandler<T> originalHandler() {

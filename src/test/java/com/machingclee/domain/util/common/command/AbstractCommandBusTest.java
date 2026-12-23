@@ -228,6 +228,34 @@ class AbstractCommandBusTest {
         };
     }
 
+    @Test
+    void buffersAndFlushesOnceAtEndOfTopLevelCommand() throws Exception {
+        RecordingRepo repo = new RecordingRepo();
+        AuditConfiguration audit = new AuditConfiguration();
+        CustomCommandAuditor<SampleEvent> auditor = new CustomCommandAuditor<>(
+                repo.proxy(), SampleEvent::new, audit, null);
+        CustomCommandBus invoker = new CustomCommandBus(
+                mock(ApplicationContext.class),
+                dispatcherThatSavesEvent(audit, null),
+                new TrackingTransactionManager(),
+                auditor,
+                repo.proxy(),
+                audit);
+
+        CommandHandler<OkCommand, String> handler = (queue, command) -> {
+            queue.add(new SampleDomainEvent("e"));
+            return "ok";
+        };
+
+        String result = invoker.send(handler, new OkCommand());
+
+        assertEquals("ok", result);
+        assertEquals(0, repo.saveCalls.get());
+        assertEquals(1, repo.saveAllCalls.get());
+        assertEquals(2, repo.saved.size());
+        assertTrue(repo.saved.stream().allMatch(e -> Boolean.TRUE.equals(e.getSuccess())));
+    }
+
     static final class FailingCommand implements Command<Void> {
     }
 
@@ -259,6 +287,8 @@ class AbstractCommandBusTest {
     static final class RecordingRepo {
         final List<SampleEvent> saved = new ArrayList<>();
         final AtomicInteger nextId = new AtomicInteger(1);
+        final AtomicInteger saveCalls = new AtomicInteger(0);
+        final AtomicInteger saveAllCalls = new AtomicInteger(0);
 
         void save(SampleEvent event) {
             if (event.id == null) {
@@ -275,9 +305,20 @@ class AbstractCommandBusTest {
                     new Class<?>[]{AuditEventRepository.class},
                     (p, method, args) -> switch (method.getName()) {
                         case "save" -> {
+                            saveCalls.incrementAndGet();
                             SampleEvent event = (SampleEvent) args[0];
                             save(event);
                             yield event;
+                        }
+                        case "saveAll" -> {
+                            saveAllCalls.incrementAndGet();
+                            Iterable<SampleEvent> events = (Iterable<SampleEvent>) args[0];
+                            List<SampleEvent> out = new ArrayList<>();
+                            for (SampleEvent event : events) {
+                                save(event);
+                                out.add(event);
+                            }
+                            yield out;
                         }
                         case "findById" -> {
                             Integer id = (Integer) args[0];
